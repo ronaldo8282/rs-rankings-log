@@ -1,0 +1,35 @@
+name: Fetch Fred RS rankings
+
+on:
+  schedule:
+    - cron: '30 12 * * *'   # 20:30 HKT
+    - cron: '30 23 * * *'   # 07:30 HKT next day, before the 07:56 scan
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-fred-rs
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and snapshot Fred RS rankings
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/fetch_fred_rs.py
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain data/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/
+            git commit -m "RS rankings snapshot $(TZ=Asia/Hong_Kong date +%F)"
+            git push
+          else
+            echo "No change; nothing to commit."
+          fi
